@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Le faux Wi-Fi gratuit — Support d'atelier · Médiateur Numérique</title>
+<meta name="description" content="Comprendre et déjouer le faux point d'accès Wi-Fi (evil twin). Support d'atelier pour la session Médiateur Numérique, bloc BC02.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --obsidienne:#0e0e11;
+    --obsidienne-2:#16161b;
+    --obsidienne-3:#1f1f27;
+    --bord:#2c2c37;
+    --or:#e6c977;
+    --or-profond:#c9a84c;
+    --ivoire:#f5f2ea;
+    --ivoire-doux:#cdc9be;
+    --alerte:#eb8b71;
+    --alerte-fond:#2a1713;
+    --sain:#8fd0a6;
+    --sain-fond:#12241a;
+    --ombre:0 18px 50px rgba(0,0,0,.55);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--obsidienne);
+    color:var(--ivoire);
+    font-family:'Atkinson Hyperlegible',system-ui,sans-serif;
+    font-size:1.06rem;
+    line-height:1.7;
+    -webkit-font-smoothing:antialiased;
+  }
+  .page{max-width:920px;margin:0 auto;padding:0 24px 96px}
+
+  /* ————— En-tête ————— */
+  header{padding:72px 0 40px;border-bottom:1px solid var(--bord)}
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.78rem;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--or);margin-bottom:22px;
+  }
+  h1{
+    font-family:'Playfair Display',serif;
+    font-weight:700;line-height:1.08;
+    font-size:clamp(2.4rem,6vw,3.9rem);
+    color:var(--ivoire);letter-spacing:-.01em;
+  }
+  h1 em{color:var(--or);font-style:normal}
+  .chapeau{
+    margin-top:22px;max-width:60ch;
+    font-size:1.18rem;color:var(--ivoire-doux);
+  }
+  .meta{
+    margin-top:34px;display:flex;flex-wrap:wrap;gap:10px;
+  }
+  .tag{
+    font-family:'JetBrains Mono',monospace;font-size:.74rem;
+    letter-spacing:.06em;color:var(--ivoire-doux);
+    border:1px solid var(--bord);border-radius:999px;
+    padding:6px 14px;
+  }
+  .tag b{color:var(--or);font-weight:500}
+
+  /* ————— Sections ————— */
+  section{padding:56px 0;border-bottom:1px solid var(--bord)}
+  .num{
+    font-family:'JetBrains Mono',monospace;
+    font-size:.8rem;letter-spacing:.2em;color:var(--or-profond);
+    display:block;margin-bottom:10px;
+  }
+  h2{
+    font-family:'Playfair Display',serif;font-weight:600;
+    font-size:clamp(1.7rem,4vw,2.4rem);color:var(--ivoire);
+    line-height:1.15;
+  }
+  h3{
+    font-family:'Atkinson Hyperlegible',sans-serif;font-weight:700;
+    font-size:1.15rem;color:var(--or);margin:30px 0 8px;
+  }
+  p{margin-top:16px;max-width:64ch}
+  p.lead{font-size:1.14rem}
+  strong{color:var(--ivoire);font-weight:700}
+
+  /* ————— Signature : la fausse liste Wi-Fi ————— */
+  .wifi{
+    margin:38px 0 8px;
+    background:var(--obsidienne-2);
+    border:1px solid var(--bord);border-radius:20px;
+    box-shadow:var(--ombre);overflow:hidden;max-width:460px;
+  }
+  .wifi-top{
+    padding:18px 22px;border-bottom:1px solid var(--bord);
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .wifi-top span{font-family:'JetBrains Mono',monospace;font-size:.82rem;color:var(--ivoire-doux)}
+  .wifi-top .state{color:var(--sain)}
+  .net{
+    display:flex;align-items:center;gap:16px;
+    padding:16px 22px;border-bottom:1px solid var(--bord);
+  }
+  .net:last-child{border-bottom:0}
+  .net .ico{width:26px;height:26px;flex:none;color:var(--ivoire-doux)}
+  .net .body{flex:1;min-width:0}
+  .net .name{font-weight:700;font-size:1.02rem}
+  .net .sub{font-size:.82rem;color:var(--ivoire-doux);margin-top:2px}
+  .net .lock{font-size:.9rem;color:var(--ivoire-doux)}
+  .net.piege{background:var(--alerte-fond)}
+  .net.piege .name{color:var(--alerte)}
+  .net.piege .lock{color:var(--alerte)}
+  .badge{
+    font-family:'JetBrains Mono',monospace;font-size:.68rem;
+    letter-spacing:.08em;text-transform:uppercase;
+    padding:3px 9px;border-radius:6px;flex:none;
+  }
+  .badge.faux{background:var(--alerte);color:#2a0f08;font-weight:700}
+  .badge.vrai{background:transparent;border:1px solid var(--sain);color:var(--sain)}
+  .legende{font-size:.9rem;color:var(--ivoire-doux);margin-top:14px;max-width:56ch}
+
+  /* ————— Schéma homme du milieu ————— */
+  .flux{
+    margin:34px 0 6px;display:flex;align-items:center;gap:12px;
+    flex-wrap:wrap;font-family:'JetBrains Mono',monospace;
+  }
+  .node{
+    background:var(--obsidienne-2);border:1px solid var(--bord);
+    border-radius:12px;padding:14px 18px;text-align:center;
+    font-size:.86rem;min-width:118px;
+  }
+  .node .t{color:var(--ivoire);font-weight:500}
+  .node .s{color:var(--ivoire-doux);font-size:.74rem;display:block;margin-top:4px}
+  .node.mitm{border-color:var(--alerte);background:var(--alerte-fond)}
+  .node.mitm .t{color:var(--alerte)}
+  .arrow{color:var(--or);font-size:1.3rem;flex:none}
+
+  /* ————— Encadré « Sur le terrain » ————— */
+  .terrain{
+    background:linear-gradient(180deg,var(--obsidienne-2),var(--obsidienne));
+    border:1px solid var(--bord);border-left:3px solid var(--or);
+    border-radius:14px;padding:28px 30px;margin:6px 0 8px;
+  }
+  .terrain .k{
+    font-family:'JetBrains Mono',monospace;font-size:.72rem;
+    letter-spacing:.2em;text-transform:uppercase;color:var(--or);
+    display:block;margin-bottom:10px;
+  }
+  .terrain p{margin-top:10px;color:var(--ivoire-doux)}
+  .terrain p:first-of-type{margin-top:0}
+
+  /* ————— Réflexes ————— */
+  .reflexes{list-style:none;margin-top:26px;display:grid;gap:14px}
+  .reflexes li{
+    background:var(--obsidienne-2);border:1px solid var(--bord);
+    border-radius:12px;padding:18px 20px;
+    display:flex;gap:16px;align-items:flex-start;
+  }
+  .reflexes .mark{
+    font-family:'Playfair Display',serif;color:var(--sain);
+    font-size:1.4rem;line-height:1;flex:none;margin-top:2px;
+  }
+  .reflexes .txt strong{color:var(--ivoire);display:block;margin-bottom:2px}
+  .reflexes .txt span{color:var(--ivoire-doux);font-size:.96rem}
+
+  /* ————— Déroulé de séance ————— */
+  .seance{margin-top:26px;border-top:1px solid var(--bord)}
+  .step{
+    display:grid;grid-template-columns:88px 1fr;gap:20px;
+    padding:20px 0;border-bottom:1px solid var(--bord);
+  }
+  .step .dur{
+    font-family:'JetBrains Mono',monospace;font-size:.82rem;
+    color:var(--or);padding-top:2px;
+  }
+  .step h3{margin:0 0 4px;color:var(--ivoire);font-size:1.05rem}
+  .step p{margin-top:4px;color:var(--ivoire-doux);font-size:.98rem}
+
+  /* ————— À retenir ————— */
+  .retenir{
+    background:var(--obsidienne-2);border:1px solid var(--or-profond);
+    border-radius:16px;padding:32px 34px;margin-top:34px;
+  }
+  .retenir h2{margin-bottom:8px}
+  .retenir ul{list-style:none;margin-top:18px;display:grid;gap:12px}
+  .retenir li{padding-left:28px;position:relative;color:var(--ivoire-doux)}
+  .retenir li::before{
+    content:"◆";position:absolute;left:0;top:0;
+    color:var(--or);font-size:.8rem;
+  }
+  .retenir li strong{color:var(--ivoire)}
+
+  footer{padding:44px 0 0;color:var(--ivoire-doux);font-size:.9rem}
+  footer .print{
+    background:transparent;border:1px solid var(--or);color:var(--or);
+    font-family:'JetBrains Mono',monospace;font-size:.82rem;
+    letter-spacing:.08em;padding:11px 22px;border-radius:8px;
+    cursor:pointer;margin-bottom:24px;
+  }
+  footer .print:hover{background:var(--or);color:var(--obsidienne)}
+
+  a{color:var(--or)}
+  :focus-visible{outline:2px solid var(--or);outline-offset:3px;border-radius:4px}
+
+  @media (max-width:560px){
+    .step{grid-template-columns:1fr;gap:4px}
+    .flux{flex-direction:column;align-items:stretch}
+    .arrow{transform:rotate(90deg);align-self:center}
+    .node{min-width:0}
+  }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+  @media print{
+    :root{--obsidienne:#fff;--obsidienne-2:#fff;--bord:#c9c4b6;--ivoire:#1a1a1a;--ivoire-doux:#3a3a3a;--or:#8a6d16;--or-profond:#8a6d16}
+    body{font-size:11pt}
+    .page{max-width:100%}
+    header{padding-top:0}
+    section{padding:22px 0;break-inside:avoid}
+    .wifi,.terrain,.retenir,.reflexes li,.step{break-inside:avoid;box-shadow:none}
+    footer .print{display:none}
+    h1{font-size:26pt}
+  }
+
+  /* ═══════════ AJOUT — Préférences d'affichage (additif) ═══════════ */
+
+  /* Échelle de texte : agit sur toutes les unités rem de la page */
+  html{font-size:calc(16px * var(--echelle, 1))}
+
+  /* Barre de contrôles (dimensions en px : ne suit pas l'échelle du texte) */
+  .controls{
+    position:fixed;top:14px;right:14px;z-index:100;
+    display:flex;gap:8px;align-items:stretch;
+    background:var(--obsidienne-2);
+    border:1px solid var(--bord);border-radius:12px;
+    padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);
+  }
+  .controls button,.controls #texte-valeur{
+    font-family:'JetBrains Mono',monospace;
+    color:var(--ivoire);background:transparent;border:0;
+    cursor:pointer;border-radius:8px;line-height:1;
+  }
+  .ctrl-btn{
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:12px;padding:7px 11px;border:1px solid var(--bord);
+  }
+  .ctrl-btn .ic{color:var(--or);font-size:14px}
+  .ctrl-btn:hover{border-color:var(--or);color:var(--or)}
+  .ctrl-taille{display:flex;align-items:center;gap:2px;border:1px solid var(--bord);border-radius:8px;padding:2px}
+  .ctrl-ico{font-size:13px;padding:6px 9px;font-weight:500}
+  .ctrl-ico:hover{color:var(--or)}
+  .ctrl-ico:disabled{opacity:.35;cursor:not-allowed}
+  .ctrl-taille #texte-valeur{
+    font-size:11px;padding:0 6px;min-width:44px;text-align:center;
+    color:var(--ivoire-doux);
+  }
+  .ctrl-taille #texte-valeur:hover{color:var(--or)}
+
+  @media (max-width:560px){
+    .controls{top:10px;right:10px;flex-direction:column;gap:6px}
+  }
+  @media print{.controls{display:none!important}}
+
+  /* Thème clair — contrastes visés AAA, palette « parchemin & or profond » */
+  [data-theme="clair"]{
+    --obsidienne:#f4f0e7;
+    --obsidienne-2:#fbf8f1;
+    --obsidienne-3:#eee8db;
+    --bord:#d9d2c1;
+    --or:#5f4a0c;
+    --or-profond:#4f3d0a;
+    --ivoire:#1e1b14;
+    --ivoire-doux:#46413a;
+    --alerte:#9e3a22;
+    --alerte-fond:#f8e7e0;
+    --sain:#1d5732;
+    --sain-fond:#e4f0e7;
+    --ombre:0 14px 40px rgba(60,50,20,.16);
+  }
+  /* Le badge « Piège » a un texte codé en dur : on le rend lisible en clair */
+  [data-theme="clair"] .badge.faux{background:#8f2f18;color:#fff}
+</style>
+</head>
+<body>
+
+<div class="controls" role="group" aria-label="Préférences d'affichage">
+  <button id="bascule-theme" type="button" class="ctrl-btn" aria-pressed="false">
+    <span class="ic" aria-hidden="true">☀</span><span class="lbl">Mode clair</span>
+  </button>
+  <div class="ctrl-taille" role="group" aria-label="Taille du texte">
+    <button id="texte-moins" type="button" class="ctrl-ico" aria-label="Diminuer la taille du texte">A−</button>
+    <span id="texte-valeur" role="button" tabindex="0" title="Réinitialiser la taille du texte" aria-label="Réinitialiser la taille du texte">100 %</span>
+    <button id="texte-plus" type="button" class="ctrl-ico" aria-label="Augmenter la taille du texte">A+</button>
+  </div>
+</div>
+
+<main class="page">
+
+  <header>
+    <p class="eyebrow">Cybersécurité · Support d'atelier</p>
+    <h1>Le faux <em>Wi-Fi gratuit</em></h1>
+    <p class="chapeau">Dans un café ou une gare, un réseau ouvert peut avoir été créé de toutes pièces par un escroc. Comprendre comment fonctionne ce piège, c'est déjà savoir l'éviter — et pouvoir l'expliquer aux publics que l'on accompagne.</p>
+    <div class="meta">
+      <span class="tag"><b>Titre</b> · Médiateur Numérique</span>
+      <span class="tag"><b>Bloc</b> · BC02 — Sécuriser les pratiques</span>
+      <span class="tag"><b>Public</b> · Grands débutants</span>
+      <span class="tag"><b>Durée</b> · ~1 h</span>
+    </div>
+  </header>
+
+  <section id="scenario">
+    <span class="num">01 — La scène</span>
+    <h2>Sur le terrain</h2>
+    <div class="terrain">
+      <span class="k">Situation</span>
+      <p>Léa attend son train. Elle ouvre son téléphone, cherche un Wi-Fi pour passer le temps. La liste affiche <strong>« Gare_WiFi_Gratuit »</strong>. Le nom paraît logique, elle se connecte. Pas de mot de passe demandé : tant mieux, se dit-elle.</p>
+      <p>Ce qu'elle ne voit pas : ce réseau n'appartient pas à la gare. Il est diffusé depuis un petit boîtier posé dans le sac d'une personne assise deux bancs plus loin. Tout ce que Léa va taper passera d'abord par ce boîtier.</p>
+    </div>
+    <p>Ce type d'attaque porte un nom : le <strong>faux point d'accès</strong>, ou <em>evil twin</em> (« jumeau maléfique »). Sa force, c'est qu'elle ne casse presque rien techniquement — elle exploite surtout notre confiance.</p>
+  </section>
+
+  <section id="mecanisme">
+    <span class="num">02 — Le mécanisme</span>
+    <h2>Pourquoi un nom de réseau ne prouve rien</h2>
+    <p class="lead">Le nom d'un réseau (son <strong>SSID</strong>) est du texte libre. N'importe qui peut nommer son point d'accès comme il veut. Rien n'empêche un escroc d'appeler le sien exactement comme le vrai.</p>
+
+    <div class="wifi" role="img" aria-label="Liste de réseaux Wi-Fi affichant deux réseaux au nom presque identique : le vrai réseau protégé et un faux réseau ouvert créé par un escroc.">
+      <div class="wifi-top">
+        <span>Réseaux disponibles</span>
+        <span class="state">Wi-Fi activé</span>
+      </div>
+      <div class="net piege">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
+        <div class="body">
+          <div class="name">Gare_WiFi_Gratuit</div>
+          <div class="sub">Ouvert · aucun mot de passe</div>
+        </div>
+        <span class="badge faux">Piège</span>
+      </div>
+      <div class="net">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></svg>
+        <div class="body">
+          <div class="name">GARE-Officiel</div>
+          <div class="sub">Protégé · portail officiel</div>
+        </div>
+        <span class="lock" aria-label="protégé">🔒</span>
+      </div>
+    </div>
+    <p class="legende">Deux réseaux, des noms quasi identiques. Rien à l'écran ne dit lequel est légitime : c'est tout le problème.</p>
+
+    <h3>Une fois connecté, l'escroc est « au milieu »</h3>
+    <p>En se branchant sur <em>son</em> réseau, la victime fait passer tout son trafic par le matériel de l'escroc. Il se place entre elle et Internet — c'est l'<strong>attaque de l'homme du milieu</strong>.</p>
+
+    <div class="flux" role="img" aria-label="Le trafic de la victime passe par le boîtier de l'escroc avant d'atteindre Internet.">
+      <div class="node"><span class="t">Victime</span><span class="s">tape ses données</span></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node mitm"><span class="t">Boîtier de l'escroc</span><span class="s">lit ce qui passe</span></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node"><span class="t">Internet</span><span class="s">le vrai site</span></div>
+    </div>
+
+    <h3>Deux façons de récupérer les données</h3>
+    <p><strong>En écoutant discrètement.</strong> Tout ce qui circule sans être correctement chiffré peut être lu au passage : pages consultées, formulaires, et dans le pire des cas des identifiants saisis sur des sites mal protégés.</p>
+    <p><strong>En piégeant volontairement.</strong> Certaines variantes affichent une fausse page de connexion (un <em>portail captif</em>) qui imite un service connu, pour pousser la personne à taper elle-même son mot de passe.</p>
+  </section>
+
+  <section id="cle">
+    <span class="num">03 — Le point clé</span>
+    <h2>Ce n'est pas du piratage, c'est de la confiance mal placée</h2>
+    <p class="lead">L'escroc ne force aucune serrure. Il crée un réseau crédible et attend qu'on s'y connecte de soi-même. C'est exactement pour ça que <strong>deux protections simples</strong> suffisent à déjouer l'essentiel de l'attaque.</p>
+    <p>La première tient en un mot : <strong>HTTPS</strong>. Sur un site correctement chiffré — l'adresse commence par <code style="font-family:'JetBrains Mono',monospace;color:var(--or)">https</code> et un cadenas s'affiche — le contenu échangé reste illisible pour l'escroc, <em>même</em> s'il est sur le même réseau. C'est aujourd'hui la principale ligne de défense.</p>
+    <p>La seconde, c'est le <strong>bon sens du contexte</strong> : sur un réseau public inconnu, on évite tout simplement les opérations sensibles.</p>
+  </section>
+
+  <section id="reflexes">
+    <span class="num">04 — Les bons réflexes</span>
+    <h2>À transmettre aux publics</h2>
+    <ul class="reflexes">
+      <li><span class="mark">✓</span><span class="txt"><strong>Demander le nom exact du réseau</strong><span>Auprès du personnel du lieu, plutôt que de deviner d'après la liste.</span></span></li>
+      <li><span class="mark">✓</span><span class="txt"><strong>Vérifier le cadenas et le « https »</strong><span>Pas de cadenas ni de https sur une page où l'on saisit un mot de passe ? On s'arrête.</span></span></li>
+      <li><span class="mark">✓</span><span class="txt"><strong>Reporter les opérations sensibles</strong><span>Banque, achats, connexions importantes : à faire chez soi ou en 4G/5G.</span></span></li>
+      <li><span class="mark">✓</span><span class="txt"><strong>Partager la connexion de son téléphone</strong><span>En cas de doute, le partage 4G/5G remplace avantageusement un Wi-Fi public.</span></span></li>
+      <li><span class="mark">✓</span><span class="txt"><strong>Utiliser un VPN</strong><span>Il chiffre tout le trafic, quel que soit le réseau — utile pour les usages réguliers.</span></span></li>
+      <li><span class="mark">✓</span><span class="txt"><strong>Couper la connexion automatique</strong><span>Pour ne pas se rebrancher tout seul sur un réseau ouvert déjà « connu ».</span></span></li>
+    </ul>
+  </section>
+
+  <section id="seance">
+    <span class="num">05 — Animation</span>
+    <h2>Déroulé de séance</h2>
+    <p>Une trame d'une heure environ, à adapter selon le lieu (EPN, Maison France Services, médiathèque) et le public.</p>
+    <div class="seance">
+      <div class="step"><div class="dur">10 min</div><div><h3>Accroche</h3><p>« Vous cherchez du Wi-Fi dans une gare : que choisissez-vous ? » Récolte des réponses spontanées, sans corriger.</p></div></div>
+      <div class="step"><div class="dur">15 min</div><div><h3>Démonstration</h3><p>Projeter la fausse liste de réseaux ci-dessus. Faire deviner lequel est le piège, puis expliquer que rien ne permet de le savoir à l'œil.</p></div></div>
+      <div class="step"><div class="dur">15 min</div><div><h3>Le mécanisme</h3><p>Dérouler le schéma « homme du milieu » et les deux façons de voler les données. Insister : l'attaque exploite la confiance.</p></div></div>
+      <div class="step"><div class="dur">15 min</div><div><h3>Les réflexes</h3><p>Sur téléphone, faire repérer ensemble le cadenas et le « https » sur un vrai site. Manipulation par chacun.</p></div></div>
+      <div class="step"><div class="dur">5 min</div><div><h3>Clôture</h3><p>Chaque participant énonce un réflexe qu'il retiendra. Distribuer le mémo à emporter.</p></div></div>
+    </div>
+  </section>
+
+  <div class="retenir">
+    <h2>À retenir</h2>
+    <ul>
+      <li><strong>Un nom de réseau ne prouve rien</strong> — l'escroc choisit le sien.</li>
+      <li><strong>Le vrai rempart, c'est HTTPS</strong> — cadenas visible = contenu illisible pour l'espion.</li>
+      <li><strong>Sur un Wi-Fi public inconnu</strong>, on reporte tout ce qui touche à l'argent et aux mots de passe.</li>
+      <li><strong>En cas de doute</strong>, le partage 4G/5G du téléphone reste le plus sûr.</li>
+    </ul>
+  </div>
+
+  <footer>
+    <button class="print" onclick="window.print()">Imprimer / exporter en PDF</button>
+    <p>Support d'atelier · Titre professionnel Médiateur Numérique (RNCP 40695) · Bloc BC02 — Sécuriser les pratiques numériques des publics.</p>
+  </footer>
+
+</main>
+
+<script>
+(function(){
+  var root = document.documentElement;
+
+  /* ——— Taille du texte ——— */
+  var echelle = 1, min = 0.8, max = 1.6, pas = 0.1;
+  var moins = document.getElementById('texte-moins');
+  var plus  = document.getElementById('texte-plus');
+  var val   = document.getElementById('texte-valeur');
+
+  function majEchelle(){
+    root.style.setProperty('--echelle', echelle);
+    val.textContent = Math.round(echelle * 100) + ' %';
+    moins.disabled = echelle <= min + 0.001;
+    plus.disabled  = echelle >= max - 0.001;
+  }
+  function arrondi(x){ return Math.round(x * 10) / 10; }
+
+  moins.addEventListener('click', function(){ echelle = Math.max(min, arrondi(echelle - pas)); majEchelle(); });
+  plus .addEventListener('click', function(){ echelle = Math.min(max, arrondi(echelle + pas)); majEchelle(); });
+  val  .addEventListener('click', function(){ echelle = 1; majEchelle(); });
+  val  .addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); echelle = 1; majEchelle(); }
+  });
+
+  /* ——— Thème clair / sombre ——— */
+  var themeBtn = document.getElementById('bascule-theme');
+
+  function majTheme(t){
+    root.setAttribute('data-theme', t);
+    var clair = (t === 'clair');
+    themeBtn.setAttribute('aria-pressed', clair ? 'true' : 'false');
+    themeBtn.querySelector('.lbl').textContent = clair ? 'Mode sombre' : 'Mode clair';
+    themeBtn.querySelector('.ic').textContent  = clair ? '☾' : '☀';
+  }
+  themeBtn.addEventListener('click', function(){
+    majTheme(root.getAttribute('data-theme') === 'clair' ? 'sombre' : 'clair');
+  });
+
+  /* Au démarrage : on respecte la préférence système, sinon sombre */
+  var prefClair = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  majTheme(prefClair ? 'clair' : 'sombre');
+  majEchelle();
+})();
+</script>
+
+</body>
+</html>
